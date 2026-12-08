@@ -61,8 +61,9 @@ nav button.on{color:var(--pri);font-weight:600}
 .line{display:flex;gap:8px;align-items:flex-start;margin:8px 0}
 .who{font-size:11px;font-weight:700;background:var(--pri2);color:var(--pri);border-radius:6px;padding:3px 6px;flex:none;margin-top:2px}
 .line .spk{width:34px;height:34px;font-size:14px;margin:0;flex:none}
-input,textarea{-webkit-user-select:text;user-select:text}
-input[type=search]{-webkit-appearance:none;appearance:none;width:100%;padding:13px 14px;border-radius:14px;border:1px solid var(--bd);font-size:16px;color:var(--fg);margin-bottom:12px;background:var(--card)}
+input,textarea,select{-webkit-user-select:text;user-select:text}
+input[type=search],.sel{-webkit-appearance:none;appearance:none;width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--bd);font-size:16px;color:var(--fg);margin-bottom:10px;background:var(--card)}
+.sel{font-size:15px;font-weight:600;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath fill='%235b6b6a' d='M6 8L0 0h12z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
 .ab{color:var(--pri);font-weight:800;min-width:74px;display:inline-block}
 h2{font-size:16px;margin:4px 0 10px}
 .score{text-align:center;padding:30px 10px}
@@ -72,7 +73,7 @@ h2{font-size:16px;margin:4px 0 10px}
 <body>
 <header>
 <h1>🔪 SurgEnglish</h1>
-<p>Tiếng Anh Ngoại khoa cho người Việt</p>
+<p>Tiếng Anh Ngoại khoa · <span id="cnt"></span> thuật ngữ</p>
 <div class="bar"><i id="pg"></i></div>
 </header>
 <main id="app"></main>
@@ -84,40 +85,45 @@ h2{font-size:16px;margin:4px 0 10px}
 <button data-t="talk"><b>💬</b>Cụm từ</button>
 <button data-t="abbr"><b>🔤</b>Viết tắt</button>
 </nav>
-<script src="data.js"></script><script src="data2.js"></script>
+<script src="data.js"></script><script src="data_v1.js"></script><script src="data_v2.js"></script><script src="data_v3.js"></script><script src="data_v4.js"></script><script src="data2.js"></script>
 <script>
-const ALL=Object.values(V).flat();
-let known=JSON.parse(localStorage.getItem("se_known")||"[]"),tab="cards",cat=Object.keys(V)[0],idx=0,qz=null;
+const CATS=Object.keys(V),ALL=Object.values(V).flat();
+let known=JSON.parse(localStorage.getItem("se_known")||"[]"),tab="cards",cat=CATS[0],idx=0,qz=null,qcat="ALL",lcat="ALL";
 const $=s=>document.querySelector(s),app=$("#app");
+$("#cnt").textContent=ALL.length;
 const esc=s=>s.replace(/'/g,"\\'").replace(/"/g,"&quot;");
 function hp(){try{const i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");const l=document.createElement("label");l.appendChild(i);l.style.display="none";document.body.appendChild(l);l.click();l.remove()}catch(e){}}
 function say(t,r){if(!window.speechSynthesis)return;speechSynthesis.cancel();speechSynthesis.resume();const u=new SpeechSynthesisUtterance(t);u.lang="en-US";u.rate=r||.85;speechSynthesis.speak(u)}
 function prog(){$("#pg").style.width=(known.length/ALL.length*100)+"%"}
 function save(){localStorage.setItem("se_known",JSON.stringify(known));prog()}
-function chips(){return '<div class="chips">'+Object.keys(V).map(k=>`<button class="chip ${k==cat?"on":""}" onclick="cat='${k}';idx=0;render()">${k}</button>`).join("")+"</div>"}
+function catSel(cur,fn,all){return `<select class="sel" onchange="${fn}">`+(all?`<option value="ALL" ${cur=="ALL"?"selected":""}>📚 Tất cả chuyên khoa (${ALL.length} từ)</option>`:"")+CATS.map((k,i)=>`<option value="${i}" ${cur==k?"selected":""}>${k} (${V[k].length})</option>`).join("")+"</select>"}
 function cards(){const L=V[cat],w=L[idx],k=known.includes(w[0]);
-app.innerHTML=chips()+`<div class="meta"><span>${idx+1}/${L.length}</span><span>${k?"✅ Đã thuộc":""} · Tổng: ${known.length}/${ALL.length}</span></div>
+app.innerHTML=`<input type="search" id="vs" placeholder="🔍 Tìm trong ${ALL.length} từ (Anh hoặc Việt)…" oninput="fv()"><div id="sr"></div><div id="fcw">`+catSel(cat,"cat=CATS[this.value];idx=0;render()",0)+`<div class="meta"><span>${idx+1}/${L.length}</span><span>${k?"✅ Đã thuộc":""} · Tổng: ${known.length}/${ALL.length}</span></div>
 <div class="flip" id="fc" onclick="this.classList.toggle('f')"><div class="inner">
-<div class="face"><div class="term">${w[0]}</div><div class="ipa">${w[1]}</div><button class="spk" onclick="event.stopPropagation();say('${esc(w[0].split(" / ")[0])}')">🔊</button><span class="hint">Chạm để lật thẻ</span></div>
-<div class="face back"><div class="vi">${w[2]}</div><div class="ex">"${w[3]}"</div><button class="spk" onclick="event.stopPropagation();say(\`${w[3]}\`)">🔊</button></div>
+<div class="face"><div class="term">${w[0]}</div><div class="ipa">${w[1]}</div><button class="spk" onclick="event.stopPropagation();say(V[cat][idx][0].split(' / ')[0])">🔊</button><span class="hint">Chạm để lật thẻ</span></div>
+<div class="face back"><div class="vi">${w[2]}</div><div class="ex">"${w[3]}"</div><button class="spk" onclick="event.stopPropagation();say(V[cat][idx][3])">🔊</button></div>
 </div></div>
-<div class="row"><button class="btn" onclick="mv(-1)">‹ Trước</button><button class="btn ${k?"":"p"}" onclick="tg()">${k?"Bỏ đánh dấu":"✓ Đã thuộc"}</button><button class="btn" onclick="mv(1)">Sau ›</button></div>`}
+<div class="row"><button class="btn" onclick="mv(-1)">‹ Trước</button><button class="btn ${k?"":"p"}" onclick="tg()">${k?"Bỏ đánh dấu":"✓ Đã thuộc"}</button><button class="btn" onclick="mv(1)">Sau ›</button></div></div>`}
+function fv(){const q=($("#vs").value||"").trim().toLowerCase(),sr=$("#sr"),fw=$("#fcw");if(!q){sr.innerHTML="";fw.style.display="";return}
+fw.style.display="none";const m=[];CATS.forEach(c=>V[c].forEach((w,i)=>{if((w[0]+" "+w[2]).toLowerCase().includes(q))m.push([c,i,w])}));
+sr.innerHTML=m.slice(0,40).map(([c,i,w])=>`<div class="card" onclick="cat=CATS[${CATS.indexOf(c)}];idx=${i};render()"><div class="en">${w[0]} <span class="small">${w[1]}</span></div><div class="small">${w[2]} · <i>${c}</i></div></div>`).join("")||'<p class="small">Không tìm thấy từ phù hợp.</p>'}
 function mv(d){const n=V[cat].length;idx=(idx+d+n)%n;render()}
 function tg(){const t=V[cat][idx][0];known=known.includes(t)?known.filter(x=>x!=t):[...known,t];hp();save();render()}
 function sh(a){return a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
-function newQ(){qz={n:0,s:0,qs:sh(ALL).slice(0,10).map(w=>{const r=Math.random()<.5;return{w,r,o:sh([w,...sh(ALL.filter(x=>x!=w)).slice(0,3)])}})}}
-function quiz(){if(!qz)newQ();if(qz.n>=10){app.innerHTML=`<div class="card score"><b>${qz.s}/10</b>${qz.s>=8?"Xuất sắc! 🎉":qz.s>=5?"Khá tốt, cố lên! 💪":"Ôn lại thẻ từ nhé 📚"}<br><br><button class="btn p" onclick="qz=null;render()">Làm bài mới</button></div>`;return}
-const q=qz.qs[qz.n];app.innerHTML=`<div class="meta"><span>Câu ${qz.n+1}/10</span><span>Điểm: ${qz.s}</span></div><div class="card"><div class="small">${q.r?"Nghĩa tiếng Việt của:":"Từ tiếng Anh cho:"}</div><div class="q">${q.r?q.w[0]:q.w[2]}</div>${q.r?`<button class="spk" style="margin:0 0 6px" onclick="say('${esc(q.w[0])}')">🔊</button>`:""}</div>`+q.o.map((o,i)=>`<button class="opt" id="o${i}" onclick="ans(${i})">${q.r?o[2]:o[0]}</button>`).join("")}
-function ans(i){const q=qz.qs[qz.n],c=q.o.indexOf(q.w);document.querySelectorAll(".opt").forEach(b=>b.disabled=true);$("#o"+c).classList.add("ok");if(i==c){qz.s++;if(!known.includes(q.w[0])){known.push(q.w[0]);save()}}else $("#o"+i).classList.add("bad");hp();if(navigator.vibrate)navigator.vibrate(i==c?20:[30,40,30]);say(q.w[0]);setTimeout(()=>{qz.n++;render()},1300)}
+function pool(c){return c=="ALL"?ALL:V[c]}
+function newQ(){const P=pool(qcat);qz={n:0,s:0,qs:sh(P).slice(0,Math.min(10,P.length)).map(w=>{const r=Math.random()<.5;return{w,r,o:sh([w,...sh(ALL.filter(x=>x!=w)).slice(0,3)])}})}}
+function quiz(){if(!qz)newQ();const tot=qz.qs.length;if(qz.n>=tot){app.innerHTML=catSel(qcat,"qcat=this.value=='ALL'?'ALL':CATS[this.value];qz=null;render()",1)+`<div class="card score"><b>${qz.s}/${tot}</b>${qz.s>=tot*.8?"Xuất sắc! 🎉":qz.s>=tot*.5?"Khá tốt, cố lên! 💪":"Ôn lại thẻ từ nhé 📚"}<br><br><button class="btn p" onclick="qz=null;render()">Làm bài mới</button></div>`;return}
+const q=qz.qs[qz.n];app.innerHTML=catSel(qcat,"qcat=this.value=='ALL'?'ALL':CATS[this.value];qz=null;render()",1)+`<div class="meta"><span>Câu ${qz.n+1}/${tot}</span><span>Điểm: ${qz.s}</span></div><div class="card"><div class="small">${q.r?"Nghĩa tiếng Việt của:":"Từ tiếng Anh cho:"}</div><div class="q">${q.r?q.w[0]:q.w[2]}</div>${q.r?`<button class="spk" style="margin:0 0 6px" onclick="say(qz.qs[qz.n].w[0].split(' / ')[0])">🔊</button>`:""}</div>`+q.o.map((o,i)=>`<button class="opt" id="o${i}" onclick="ans(${i})">${q.r?o[2]:o[0]}</button>`).join("")}
+function ans(i){const q=qz.qs[qz.n],c=q.o.indexOf(q.w);document.querySelectorAll(".opt").forEach(b=>b.disabled=true);$("#o"+c).classList.add("ok");if(i==c){qz.s++;if(!known.includes(q.w[0])){known.push(q.w[0]);save()}}else $("#o"+i).classList.add("bad");hp();if(navigator.vibrate)navigator.vibrate(i==c?20:[30,40,30]);say(q.w[0].split(" / ")[0]);setTimeout(()=>{qz.n++;render()},1300)}
 function talk(){app.innerHTML='<p class="small">Chạm vào tình huống để mở. Bấm 🔊 để nghe.</p>'+T.map(d=>`<details class="card"><summary class="en" style="padding:4px 0">${d.t} <span class="small">· ${d.l.length} câu</span></summary>`+d.l.map(l=>`<div class="line"><span class="who">${l[0]}</span><div style="flex:1"><div class="en">${l[1]}</div><div class="small">${l[2]}</div></div><button class="spk" onclick="say(\`${l[1]}\`)">🔊</button></div>`).join("")+"</details>").join("")+'<p class="small" style="text-align:center">BS: Bác sĩ · BN: Bệnh nhân · ĐD: Điều dưỡng · PT: Phẫu thuật viên · DC: Dụng cụ viên</p>'}
 function abbr(){app.innerHTML=`<input type="search" id="s" placeholder="🔍 Tìm từ viết tắt (VD: FAST, SSI…)" oninput="fl()"><div id="al"></div>`;fl()}
 function fl(){const q=($("#s").value||"").toLowerCase();$("#al").innerHTML=A.filter(a=>a.join(" ").toLowerCase().includes(q)).map(a=>`<div class="card" onclick="say('${esc(a[1])}')"><span class="ab">${a[0]}</span> <span class="en">${a[1]}</span><div class="small">${a[2]}</div></div>`).join("")||'<p class="small">Không tìm thấy.</p>'}
 let ls=null;const nm=s=>s.toLowerCase().replace(/[^a-z]/g,"");
-function nl(){const w=sh(ALL)[0];ls={w,a:w[0].split(" / ")[0],t:0,done:0,s:ls?ls.s:0,n:ls?ls.n:0}}
-function listen(auto){if(!ls)nl();const h=ls.a.split(" ").map(x=>x[0]+"•".repeat(x.length-1)).join(" ");
-app.innerHTML=`<div class="meta"><span>Nghe & gõ lại</span><span>Đúng: ${ls.s}/${ls.n}</span></div><div class="card" style="text-align:center">
-<button class="spk" style="width:84px;height:84px;font-size:36px" onclick="say('${esc(ls.a)}')">🔊</button>
-<div class="row" style="justify-content:center;margin:8px 0 4px"><button class="chip" onclick="say('${esc(ls.a)}',.55)">🐢 Chậm</button><button class="chip" onclick="ls.t=2;listen()">💡 Gợi ý</button></div>
+function nl(){const w=sh(pool(lcat))[0];ls={w,a:w[0].split(" / ")[0].replace(/\s*\([^)]*\)/g,"").trim(),t:0,done:0,s:ls?ls.s:0,n:ls?ls.n:0}}
+function listen(auto){if(!ls)nl();const h=ls.a.split(" ").map(x=>x[0]+"•".repeat(Math.max(0,x.length-1))).join(" ");
+app.innerHTML=catSel(lcat,"lcat=this.value=='ALL'?'ALL':CATS[this.value];nl();listen(1)",1)+`<div class="meta"><span>Nghe & gõ lại</span><span>Đúng: ${ls.s}/${ls.n}</span></div><div class="card" style="text-align:center">
+<button class="spk" style="width:84px;height:84px;font-size:36px" onclick="say(ls.a)">🔊</button>
+<div class="row" style="justify-content:center;margin:8px 0 4px"><button class="chip" onclick="say(ls.a,.55)">🐢 Chậm</button><button class="chip" onclick="ls.t=2;listen()">💡 Gợi ý</button></div>
 <div class="small" style="min-height:20px">${ls.t>=2?h+" · "+ls.w[2]:"Nghe và gõ lại thuật ngữ"}</div></div>
 <input type="search" id="ty" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Gõ từ bạn nghe được…" onkeydown="if(event.key=='Enter')ck()" ${ls.done?"disabled":""}>
 <div id="fb"></div><div class="row">${ls.done?'<button class="btn p" onclick="nl();listen(1)">Từ tiếp theo ›</button>':'<button class="btn" onclick="ls.done=1;ls.n++;listen();fbk(0)">Bỏ qua</button><button class="btn p" onclick="ck()">Kiểm tra</button>'}</div>`;
